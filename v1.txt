@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hacker Terminal Portfolio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            color: #00ff41;
+            font-family: 'Share Tech Mono', monospace;
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .terminal-window {
+            width: 95%;
+            max-width: 900px;
+            height: 85vh;
+            margin: 2rem auto;
+            border: 1px solid #00ff41;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.3),
+                        inset 0 0 10px rgba(0, 255, 65, 0.1);
+            background-color: rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .terminal-header {
+            height: 30px;
+            background: linear-gradient(to right, #333, #111);
+            border-bottom: 1px solid #00ff41;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .close-btn {
+            background-color: #ff5f56;
+        }
+
+        .minimize-btn {
+            background-color: #ffbd2e;
+        }
+
+        .maximize-btn {
+            background-color: #27c93f;
+        }
+
+        .terminal-title {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ff41;
+            font-size: 12px;
+            text-shadow: 0 0 5px rgba(0, 255, 65, 0.7);
+        }
+
+        .terminal-body {
+            height: calc(100% - 30px);
+            padding: 20px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #00ff41 #000;
+        }
+
+        .terminal-body::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .terminal-body::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        .terminal-body::-webkit-scrollbar-thumb {
+            background: #00ff41;
+            border-radius: 4px;
+        }
+
+        .output-line {
+            margin-bottom: 10px;
+            word-wrap: break-word;
+        }
+
+        .prompt {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .prompt-user {
+            color: #00ff41;
+            margin-right: 10px;
+        }
+
+        .prompt-input {
+            background: transparent;
+            border: none;
+            color: #00ff41;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 16px;
+            outline: none;
+            width: calc(100% - 50px);
+            caret-color: #00ff41;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background-color: #00ff41;
+            margin-left: 2px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .command-history {
+            margin-bottom: 10px;
+        }
+
+        .command-input {
+            color: #00ff41;
+        }
+
+        .command-output {
+            color: #00ff41;
+            white-space: pre-wrap;
+        }
+
+        .welcome-text {
+            color: #00ff41;
+            margin-bottom: 20px;
+            text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+        }
+
+        .help-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+
+        .help-table td {
+            padding: 5px 10px;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+        }
+
+        .command-name {
+            color: #00ffcc;
+            font-weight: bold;
+        }
+
+        .project-link {
+            color: #00ccff;
+            text-decoration: none;
+        }
+
+        .project-link:hover {
+            text-decoration: underline;
+            text-shadow: 0 0 5px rgba(0, 204, 255, 0.7);
+        }
+
+        .skill-category {
+            color: #ff00aa;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .terminal-window {
+                width: 98%;
+                height: 90vh;
+            }
+            
+            .terminal-body {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal-window">
+        <div class="terminal-header">
+            <div class="window-controls">
+                <div class="control-btn close-btn"></div>
+                <div class="control-btn minimize-btn"></div>
+                <div class="control-btn maximize-btn"></div>
+            </div>
+            <div class="terminal-title">user@portfolio:~</div>
+        </div>
+        <div class="terminal-body" id="terminalBody">
+            <div class="welcome-text" id="welcomeText"></div>
+            <div id="output"></div>
+            <div class="prompt">
+                <span class="prompt-user">visitor@portfolio:~$</span>
+                <input type="text" class="prompt-input" id="commandInput" autofocus>
+                <span class="cursor"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class TerminalPortfolio {
+            constructor() {
+                this.commandHistory = [];
+                this.historyIndex = -1;
+                this.commands = {
+                    'help': this.showHelp.bind(this),
+                    'about': this.showAbout.bind(this),
+                    'skills': this.showSkills.bind(this),
+                    'projects': this.showProjects.bind(this),
+                    'contact': this.showContact.bind(this),
+                    'clear': this.clearTerminal.bind(this),
+                    'ls': this.listCommands.bind(this),
+                    'whoami': this.showWhoAmI.bind(this)
+                };
+                
+                this.initializeTerminal();
+            }
+
+            initializeTerminal() {
+                this.commandInput = document.getElementById('commandInput');
+                this.output = document.getElementById('output');
+                this.terminalBody = document.getElementById('terminalBody');
+                this.welcomeText = document.getElementById('welcomeText');
+                
+                this.typeWelcomeMessage();
+                this.setupEventListeners();
+            }
+
+            typeWelcomeMessage() {
+                const welcomeMsg = "Initializing secure connection...\nConnection established.\n\nWelcome to my portfolio terminal.\nType 'help' to see available commands.\n";
+                let i = 0;
+                
+                const type = () => {
+                    if (i < welcomeMsg.length) {
+                        this.welcomeText.textContent += welcomeMsg.charAt(i);
+                        i++;
+                        setTimeout(type, 30);
+                    }
+                };
+                
+                type();
+            }
+
+            setupEventListeners() {
+                this.commandInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        this.processCommand();
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        this.navigateHistory(-1);
+                    } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        this.navigateHistory(1);
+                    }
+                });
+            }
+
+            processCommand() {
+                const input = this.commandInput.value.trim();
+                if (input) {
+                    this.addToHistory(input);
+                    this.displayCommand(input);
+                    this.executeCommand(input);
+                    this.commandInput.value = '';
+                    this.historyIndex = this.commandHistory.length;
+                } else {
+                    this.addNewPrompt();
+                }
+                this.scrollToBottom();
+            }
+
+            addToHistory(command) {
+                this.commandHistory.push(command);
+                if (this.commandHistory.length > 50) {
+                    this.commandHistory.shift();
+                }
+            }
+
+            navigateHistory(direction) {
+                if (this.commandHistory.length === 0) return;
+                
+                this.historyIndex += direction;
+                
+                if (this.historyIndex < 0) {
+                    this.historyIndex = 0;
+                } else if (this.historyIndex >= this.commandHistory.length) {
+                    this.historyIndex = this.commandHistory.length;
+                    this.commandInput.value = '';
+                    return;
+                }
+                
+                this.commandInput.value = this.commandHistory[this.historyIndex];
+            }
+
+            displayCommand(command) {
+                const commandDiv = document.createElement('div');
+                commandDiv.className = 'command-history';
+                commandDiv.innerHTML = `
+                    <div class="command-input">visitor@portfolio:~$ ${command}</div>
+                `;
+                this.output.appendChild(commandDiv);
+            }
+
+            executeCommand(input) {
+                const [command, ...args] = input.split(' ');
+                const cmd = command.toLowerCase();
+                
+                if (this.commands[cmd]) {
+                    this.commands[cmd](args);
+                } else {
+                    this.displayOutput(`Command not found: ${command}. Type 'help' for available commands.`);
+                }
+                
+                this.addNewPrompt();
+            }
+
+            displayOutput(content) {
+                const outputDiv = document.createElement('div');
+                outputDiv.className = 'command-output';
+                outputDiv.innerHTML = content;
+                this.output.appendChild(outputDiv);
+            }
+
+            addNewPrompt() {
+                const promptDiv = document.createElement('div');
+                promptDiv.className = 'prompt';
+                promptDiv.innerHTML = `
+                    <span class="prompt-user">visitor@portfolio:~$</span>
+                    <input type="text" class="prompt-input" autofocus>
+                    <span class="cursor"></span>
+                `;
+                this.output.appendChild(promptDiv);
+                
+                const newInput = promptDiv.querySelector('.prompt-input');
+                newInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const input = newInput.value.trim();
+                        if (input) {
+                            this.addToHistory(input);
+                            this.displayCommand(input);
+                            this.executeCommand(input);
+                            newInput.value = '';
+                            this.historyIndex = this.commandHistory.length;
+                        } else {
+                            this.addNewPrompt();
+                        }
+                        this.scrollToBottom();
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        this.navigateHistory(-1);
+                        newInput.value = this.commandHistory[this.historyIndex] || '';
+                    } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        this.navigateHistory(1);
+                        newInput.value = this.commandHistory[this.historyIndex] || '';
+                    }
+                });
+                
+                newInput.focus();
+            }
+
+            scrollToBottom() {
+                this.terminalBody.scrollTop = this.terminalBody.scrollHeight;
+            }
+
+            showHelp() {
+                const helpContent = `
+╔══════════════════════════════════════════════════════════════╗
+║                     AVAILABLE COMMANDS                       ║
+╠══════════════════════════════════════════════════════════════╣
+║                                                              ║
+║  help     - Display this help message                       ║
+║  about    - Learn more about me                             ║
+║  skills   - View my technical skills                        ║
+║  projects - See my portfolio projects                       ║
+║  contact  - Get my contact information                      ║
+║  clear    - Clear the terminal screen                       ║
+║  ls       - List all available commands                     ║
+║  whoami   - Display system information                      ║
+║                                                              ║
+╚══════════════════════════════════════════════════════════════╝
+                `;
+                this.displayOutput(helpContent);
+            }
+
+            showAbout() {
+                const aboutContent = `
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  ██╗   ██╗ █████╗ ██████╗ ██╗████████╗ █████╗ ██╗           │
+│  ██║   ██║██╔══██╗██╔══██╗██║╚══██╔══╝██╔══██╗██║           │
+│  ██║   ██║███████║██║  ██║██║   ██║   ███████║██║           │
+│  ╚██╗ ██╔╝██╔══██║██║  ██║██║   ██║   ██╔══██║██║           │
+│   ╚████╔╝ ██║  ██║██████╔╝██║   ██║   ██║  ██║███████╗      │
+│    ╚═══╝  ╚═╝  ╚═╝╚═════╝ ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝      │
+│                                                             │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Hello, I'm a passionate developer specializing in          │
+│  creating innovative web applications and systems.          │
+│                                                             │
+│  With expertise in cybersecurity and full-stack             │
+│  development, I build secure, efficient, and scalable       │
+│  solutions for complex problems.                            │
+│                                                             │
+│  My journey in tech began 5 years ago, and I've since       │
+│  worked on projects ranging from enterprise applications    │
+│  to cutting-edge security tools.                            │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+                `;
+                this.displayOutput(aboutContent);
+            }
+
+            showSkills() {
+                const skillsContent = `
+┌─────────────────────────────────────────────────────────────┐
+│                    TECHNICAL SKILLS                         │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 100% Frontend   │
+│  HTML5, CSS3, JavaScript, React, Vue.js                     │
+│                                                             │
+│  [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 100% Backend    │
+│  Node.js, Python, PHP, Java, Express, Django                │
+│                                                             │
+│  [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 100% Database   │
+│  MongoDB, PostgreSQL, MySQL, Redis                          │
+│                                                             │
+│  [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 100% Security   │
+│  Penetration Testing, Cryptography, Network Security        │
+│                                                             │
+│  [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 100% DevOps     │
+│  Docker, Kubernetes, AWS, CI/CD, Git                        │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+                `;
+                this.displayOutput(skillsContent);
+            }
+
+            showProjects() {
+                const projectsContent = `
+┌─────────────────────────────────────────────────────────────┐
+│                      PROJECT PORTFOLIO                      │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ▓▓▓ CYBER SECURITY DASHBOARD ▓▓▓                           │
+│  Advanced threat detection system with real-time monitoring │
+│  Technologies: React, Node.js, WebSocket, D3.js             │
+│  Link: <a href="#" class="project-link">github.com/cyber-dashboard</a>                 │
+│                                                             │
+│  ▓▓▓ BLOCKCHAIN VOTING SYSTEM ▓▓▓                           │
+│  Secure decentralized voting platform using smart contracts │
+│  Technologies: Solidity, Web3.js, Ethereum, React           │
+│  Link: <a href="#" class="project-link">github.com/blockchain-vote</a>                 │
+│                                                             │
+│  ▓▓▓ AI CODE REVIEW TOOL ▓▓▓                                │
+│  Automated code quality and security analysis tool          │
+│  Technologies: Python, TensorFlow, Flask, Docker            │
+│  Link: <a href="#" class="project-link">github.com/ai-code-review</a>                  │
+│                                                             │
+│  ▓▓▓ CLOUD INFRASTRUCTURE MONITOR ▓▓▓                       │
+│  Real-time monitoring solution for cloud environments       │
+│  Technologies: AWS, Terraform, Grafana, Prometheus          │
+│  Link: <a href="#" class="project-link">github.com/cloud-monitor</a>                   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+                `;
+                this.displayOutput(projectsContent);
+            }
+
+            showContact() {
+                const contactContent = `
+┌─────────────────────────────────────────────────────────────┐
+│                    CONTACT INFORMATION                      │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  📧 EMAIL:    hacker.dev@example.com                        │
+│  💼 LINKEDIN: linkedin.com/in/hacker-developer              │
+│  🐱 GITHUB:   github.com/hacker-dev                         │
+│  🌐 WEBSITE:  hackerdev.io                                  │
+│                                                             │
+│  🔐 PGP KEY:  0x7F3D2A1B                                    │
+│  📍 LOCATION: San Francisco, CA                             │
+│                                                             │
+│  ████████████████████████████████████████████████████████   │
+│  █▄─▄▄▀█─▄▄─█▄─▀█▀─▄███▄─▀█▄─▄█▄─▄▄─█▄─▄███─▄▄▄─█─▄▄─█▄─▄▄▀█ │
+│  ██─██─█─██─██─█▄█─█████─█▄▀─███─▄█▀██─██▀█─███▀█─██─██─██─█ │
+│  ▀▄▄▄▄▀▀▄▄▄▄▀▄▄▄▀▄▄▄▀▀▀▄▄▄▀▀▄▄▀▄▄▄▄▄▀▄▄▄▄▄▀▄▄▄▄▄▀▄▄▄▄▀▄▄▄▄▀▀ │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+                `;
+                this.displayOutput(contactContent);
+            }
+
+            clearTerminal() {
+                this.output.innerHTML = '';
+                this.welcomeText.innerHTML = '';
+            }
+
+            listCommands() {
+                const commandsList = Object.keys(this.commands).join(', ');
+                this.displayOutput(`Available commands: ${commandsList}`);
+            }
+
+            showWhoAmI() {
+                const whoAmIContent = `
+System Information:
+-------------------
+OS: HackerOS v2.1.4
+Kernel: 5.15.0-hacker-generic
+Shell: /bin/bash
+Terminal: xterm-256color
+CPU: Intel(R) Core(TM) i9-12900K @ 3.20GHz
+Memory: 32GB DDR4
+GPU: NVIDIA RTX 3090
+Network: 1Gbps Ethernet
+
+User Information:
+-----------------
+Username: visitor
+Permissions: Guest Access
+Security Level: Public
+Access Token: null
+Session ID: ${Math.floor(Math.random() * 1000000000)}
+
+Status: Connection secured via AES-256 encryption
+                `;
+                this.displayOutput(whoAmIContent);
+            }
+        }
+
+        // Initialize the terminal when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new TerminalPortfolio();
+        });
+    </script>
+</body>
+</html>
